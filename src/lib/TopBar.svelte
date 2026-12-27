@@ -53,7 +53,7 @@
   };
 
   const pnum = $derived(editor.preset && editor.preset.number >= 0 ? String(editor.preset.number).padStart(3, '0') : '—');
-  const pname = $derived(editor.preset?.name || (editor.conn.state === 'online' ? '—' : 'offline'));
+  const pname = $derived(editor.currentPresetName || (editor.conn.state === 'online' ? '—' : 'offline'));
 
   // link latency readout (fallback when no live CPU is available, e.g. AM4)
   const ms = $derived(editor.linkMs);

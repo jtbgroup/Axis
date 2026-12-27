@@ -62,7 +62,7 @@
   function setDividerRows(value: number) { dispatch({ type: 'widget.state', widgetId: widget.id, state: { ...widget.state, grid: { rowSpan: Math.max(1, Math.min(12, Math.round(value) || 2)) } } }); }
   const pnumRaw = $derived(editor.preset && editor.preset.number >= 0 ? editor.preset.number : -1);
   const pnum = $derived(pnumRaw >= 0 ? String(pnumRaw).padStart(3, '0') : '---');
-  const pname = $derived(axisPresetDisplayName(editor.preset?.name, editor.conn.state));
+  const pname = $derived(axisPresetDisplayName(editor.currentPresetName, editor.conn.state));
 
   // ── inline rename of the preset / active scene name ─────────────────────────────────────────────
   let presetRename = $state<InlineRenameState>(createRenameState());

@@ -172,6 +172,10 @@ class EditorStore {
   detected = $state<DetectResult | null>(null); // which Fractal unit is attached (auto-detect)
   preset = $state<{ number: number; name: string } | null>(null);
   lastPreset = $state<number | null>(null);
+  /** Devices without a live preset query may still report the active name with the grid. */
+  get currentPresetName(): string | undefined {
+    return this.isV2 && this.caps?.presets?.liveQuery === false ? this.layout.name : this.preset?.name;
+  }
 
   // ── grid ──
   status = $state<'loading' | 'ready' | 'offline'>('loading');
@@ -1568,6 +1572,7 @@ class EditorStore {
     this.#presetGen++;
     this.savePending = false;
     this.preset = null;
+    this.layout = { ...this.layout, name: '' };
     this.lastPreset = null;
     this.saveCurrent = null;
     this.saveTarget = null;
@@ -1698,6 +1703,7 @@ class EditorStore {
       this.fetchMeters(); // background: fill every block's level meter
       this.#invalidatePinned(); // preset changed → re-hydrate pinned custom-panel controls
     } catch (e) {
+      if (this.isV2 && this.caps?.presets?.liveQuery === false) this.layout = { ...this.layout, name: '' };
       if (!this.everLoaded) this.status = 'offline';
       // We were connected and a (re)load failed — a real device-comm error worth a debug report. Debounced
       // + dismissible + only if upload is configured, so it never spams (see offerDebugReport).

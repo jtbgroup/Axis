@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { bootCleanWorkbench, regionTabs } from './support/workbench';
+import { installGridMock } from './support/gridMock';
 
 test.describe('Boot', () => {
   test('shell renders its core chrome', async ({ page }) => {
@@ -19,6 +20,33 @@ test.describe('Boot', () => {
 
     // Navigation rail is populated.
     await expect(page.locator('[data-nav-entry]').first()).toBeVisible();
+  });
+
+  test('shows the grid name when the device has no live preset query', async ({ page }) => {
+    await installGridMock(page);
+    let failGrid = false;
+    await page.route('**/api/preset/grid', (route) =>
+      failGrid ? route.fulfill({ status: 503, json: { error: 'grid unavailable' } }) : route.fallback()
+    );
+    await page.route('**/api/device', (route) =>
+      route.fulfill({
+        json: {
+          model: 'Axe-Fx II XL',
+          modelId: 6,
+          apiVersion: 2,
+          port: 'mock',
+          capabilities: { slotModel: 'grid', presets: { liveQuery: false } }
+        }
+      })
+    );
+    await bootCleanWorkbench(page);
+    await expect(page.locator('.axis-preset .preset-name')).toHaveText('MOCK ROUTE');
+    await expect(page.locator('.axis-preset .preset-num')).toHaveText('---');
+
+    failGrid = true;
+    await page.locator('.axis-preset .preset-arrow').last().click();
+    await page.locator('.rowwrap .row').first().click();
+    await expect(page.locator('.axis-preset .preset-name')).toHaveText('—');
   });
 
   test('no unexpected console errors beyond the ForgeFX connection failures', async ({ page }) => {
