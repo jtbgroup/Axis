@@ -64,6 +64,8 @@ export interface SeedInput {
   sourceGeometry?: boolean;
   /** The served graph displays (only their keys enter the source board's compile key). */
   visuals?: readonly BlockVisual[];
+  /** Read-only devices may offer a graph without a source layout. */
+  placeCuratedGraphs?: boolean;
 }
 
 /** The source path's gate: requested, and the payload can support it (geometry on a page + a param scope). */
@@ -101,7 +103,7 @@ export function sourceSeed(i: SeedInput): SourceBoardResult | null {
 function legacyBuiltInSeed(i: SeedInput): BeBoard {
   return (
     buildDeviceLayoutBoardV2(i.layout, i.catalog, { effectId: i.effectId, blockState: i.blockState, hidden: i.hidden, variantSuffix: i.variantSuffix, legacyNoRecipes: i.legacyNoRecipes, paramScope: i.paramScope, legacyPreWp9: i.legacyPreWp9 }) ??
-    buildCuratedBoardV2(i.catalog, i.mainParamIds, { blockState: i.blockState })
+    buildCuratedBoardV2(i.catalog, i.mainParamIds, { blockState: i.blockState, placeGraphs: i.placeCuratedGraphs })
   );
 }
 
@@ -197,6 +199,9 @@ export function previousSeeds(i: SeedInput): BeBoard[] {
     buildDeviceLayoutBoardV2(before.layout, noGraphs, { rowFlowOnly: true, legacyUnguarded: true, legacyNoRecipes: true }),
     buildDeviceLayoutBoardV2(before.layout, before.catalog, { effectId: before.effectId, withoutFixed: true, legacyNoRecipes: true }) ?? buildCuratedBoardV2(before.catalog, before.mainParamIds, { withHeader: true })
   ];
+  if (!before.layout && i.placeCuratedGraphs) {
+    out.push(buildCuratedBoardV2(noGraphs, before.mainParamIds, { blockState: before.blockState }));
+  }
   const fixedOptions = { effectId: before.effectId, blockState: before.blockState, legacyFixedLayout: true, legacyNoRecipes: true };
   out.push(buildDeviceLayoutBoardV2(before.layout, before.catalog, fixedOptions));
   const stackedOptions = { ...fixedOptions, legacyFixedLayout: false, legacyStackedLayout: true };

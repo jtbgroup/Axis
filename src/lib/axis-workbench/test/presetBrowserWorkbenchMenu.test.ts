@@ -29,6 +29,21 @@ describe('context menu building (§4.4)', () => {
     expect(actions.map((a) => a.id)).toEqual(['load', 'audition', 'crossConvert', 'favorite']);
   });
 
+  it('omits device load and audition when preset selection is unavailable', () => {
+    const actions = buildAxisPbMenuActions(entry(), { canRename: false, canSelect: false, canAudition: false, cloudOn: false });
+    expect(actions.map((a) => a.id)).toEqual(['crossConvert', 'favorite']);
+  });
+
+  it('offers selection without audition when the device cannot dump presets', () => {
+    const actions = buildAxisPbMenuActions(entry(), { canRename: false, canSelect: true, canAudition: false, cloudOn: false });
+    expect(actions.map((a) => a.id)).toEqual(['load', 'crossConvert', 'favorite']);
+  });
+
+  it('can offer audition independently of preset selection', () => {
+    const actions = buildAxisPbMenuActions(entry(), { canRename: false, canSelect: false, canAudition: true, cloudOn: false });
+    expect(actions.map((a) => a.id)).toEqual(['audition', 'crossConvert', 'favorite']);
+  });
+
   it('non-device rows (files) get Load + Convert + Favorite (no audition/rename)', () => {
     const actions = buildAxisPbMenuActions(entry({ deviceSlot: false }), { canRename: true, cloudOn: false });
     expect(actions.map((a) => a.id)).toEqual(['load', 'crossConvert', 'favorite']);

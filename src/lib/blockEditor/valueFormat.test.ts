@@ -26,6 +26,11 @@ describe('formatCentre', () => {
   it('keeps the full value for the bubble', () => {
     expect(formatFull({ ...dB, norm: normFromValue(-14.7, dB) })).toBe('-14.7 dB');
   });
+  it('uses the decoded value rather than a guessed scale for read-only controls', () => {
+    expect(formatCentre({ value: 0.43, norm: 0.314, unit: 'Hz' }, true)).toBe('0.43 Hz');
+    expect(formatFull({ value: 12458, norm: 0.19, unit: 'raw' }, true)).toBe('12458 raw');
+    expect(formatCentre({ value: 0, norm: 0.5, ...dB }, true)).toBe('0 dB');
+  });
 });
 
 describe('parseTyped', () => {

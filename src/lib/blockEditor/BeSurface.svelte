@@ -328,7 +328,7 @@
   });
   /** WP10: the served source geometry is on (cap `layoutGeometry`, `?geometry=1`, no dev override). */
   const sourceGeometry = $derived(editor.requestsLayoutGeometry === true);
-  const seedInput = (): SeedInput => ({ layout: editor.blockLayout, catalog, effectId: layoutOwnerEid, blockState: headerState, mainParamIds: new Set(idealIds(editor.params)), hidden: variantSigParts.hidden, variantSuffix: variantSigParts.suffix, paramScope, sourceGeometry, visuals: editor.blockVisuals ?? [] });
+  const seedInput = (): SeedInput => ({ layout: editor.blockLayout, catalog, effectId: layoutOwnerEid, blockState: headerState, mainParamIds: new Set(idealIds(editor.params)), hidden: variantSigParts.hidden, variantSuffix: variantSigParts.suffix, paramScope, sourceGeometry, visuals: editor.blockVisuals ?? [], placeCuratedGraphs: editor.blockParamsReadOnly });
   const deviceSeed = (): BoardModel => builtInSeed(seedInput());
   /** The source board of these inputs (placeholders, diagnostics and the reference scale); null on the
    *  legacy path. Memoised by the same inputs as the seed. */
@@ -1219,7 +1219,7 @@
   let moreAnchor = $state<HTMLElement | null>(null);
   let blockLibraryOpen = $state(false);
   let blockLibraryAnchor = $state<HTMLElement | null>(null);
-  const blockLibraryAvailable = $derived(!!block && !!editor.blockLibraryTarget && !!editor.openBlockLibrary);
+  const blockLibraryAvailable = $derived(!!block && !block.readOnly && !!editor.blockLibraryTarget && !!editor.openBlockLibrary);
   $effect(() => {
     void editor.blockLibraryTarget?.key;
     blockLibraryOpen = false;
@@ -1254,7 +1254,8 @@
             block: block
               ? {
                   isCab: block.isCab,
-                  canRetype: !!block.pack,
+                  canRetype: !!block.pack && !block.readOnly,
+                  canRemove: block.canRemove ?? !block.readOnly,
                   bypassMode: bmInMore
                     ? {
                         label: block.blockState.bypassMode.label,
@@ -1397,7 +1398,7 @@
     if (c.kind !== 'cont') return;
     const targetEid = editor.selected?.effectId ?? null;
     const blockName = editor.selected?.display ?? 'Block';
-    if (axisBlockEditorModifierController.modPartMounted) {
+    if (!editor.blockParamsReadOnly && axisBlockEditorModifierController.modPartMounted) {
       axisBlockEditorModifierController.targetParameter({ label: c.label, block: blockName, targetEffectId: targetEid, targetParam: c.id, slot: 1 });
       editor.showToast(`∿ ${c.label} → Modifier panel`, 'var(--amber)');
       return;
@@ -1827,6 +1828,12 @@
 
   // ── the tiles' host ──
   const host: BeHost = {
+    get readOnly() {
+      return !!editor.blockParamsReadOnly;
+    },
+    get canReadModifier() {
+      return editor.canReadModifier;
+    },
     get editMode() {
       return be.editMode;
     },

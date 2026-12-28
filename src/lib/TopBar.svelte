@@ -83,7 +83,7 @@
     {/if}
 
     <div class="preset">
-      <button class="pbtn l" title="Previous preset" onclick={() => editor.stepPreset(-1)}>‹</button>
+      <button class="pbtn l" title="Previous preset" disabled={!editor.canSelectPreset} onclick={() => editor.stepPreset(-1)}>‹</button>
       {#if presetRename.editing}
         <div class="pset editing">
           <span class="mono tag">PRE</span>
@@ -101,7 +101,7 @@
       {#if editor.canRenamePresets && editor.preset && !presetRename.editing}
         <button class="prename" title="Rename preset" aria-label="Rename preset" onclick={startRenamePreset}>✎</button>
       {/if}
-      <button class="pbtn r" title="Next preset" onclick={() => editor.stepPreset(1)}>›</button>
+      <button class="pbtn r" title="Next preset" disabled={!editor.canSelectPreset} onclick={() => editor.stepPreset(1)}>›</button>
     </div>
 
     {#if !editor.isMobile && editor.sceneCount > 0}

@@ -456,6 +456,7 @@
    *  buffer — the device plays it WITHOUT switching slots or saving anything. Cloud/file entries
    *  already audition via their own load paths. */
   async function auditionEntry(e: LibEntry) {
+    if (!editor.canAuditionStoredPreset) { editor.showToast('Preset audition is not supported on this device', '#d6543f'); return; }
     if (e.summary.number < 0) { editor.showToast('No device slot to audition from', '#f5a623'); return; }
     editor.openBuild();
     try {
@@ -564,14 +565,14 @@
       : s === 'deviceOnly' || s === 'unknown' ? { id: 'upload', icon: 'cloudUp', label: 'Back up to cloud' }
       : { id: 'upload', icon: 'cloud', label: 'Re-upload to cloud' };
     return [
-      { id: 'load', icon: 'load', label: cloudOnly ? 'Load from cloud' : 'Load preset' },
+      ...(e.source !== 'device' || cloudOnly || editor.canSelectPreset
+        ? [{ id: 'load', icon: 'load', label: cloudOnly ? 'Load from cloud' : 'Load preset' } as CtxItem] : []),
       ...(cloudOnly ? [{ id: 'convert', icon: 'convert', label: 'Convert to device…' } as CtxItem]
                     : [
                         ...(e.source === 'device' && e.summary.number >= 0
                           ? [
-                              // edit-buffer load, no slot switch/save — the Axe-Change-style try-out
-                              { id: 'audition', icon: 'load', label: 'Audition (edit buffer)' } as CtxItem,
-                              { id: 'rename', icon: 'rename', label: 'Rename & save…' } as CtxItem
+                              ...(editor.canAuditionStoredPreset ? [{ id: 'audition', icon: 'load', label: 'Audition (edit buffer)' } as CtxItem] : []),
+                              ...(editor.canRenamePresets && editor.canSelectPreset ? [{ id: 'rename', icon: 'rename', label: 'Rename & save…' } as CtxItem] : [])
                             ]
                           : []),
                         { id: 'duplicate', icon: 'duplicate', label: 'Duplicate' } as CtxItem
@@ -894,6 +895,9 @@
 
   // ===================== load preset =====================
   async function loadPreset(e: LibEntry) {
+    if (e.source === 'device' && !e.id.startsWith('cloud:') && !editor.canSelectPreset) {
+      editor.showToast('Preset loading is not supported on this device', '#d6543f'); return;
+    }
     // Saved conversion (no device slot): re-open it in the converter instead of a device load.
     if (e.source === 'converted') { if (e.converted) void openConvertedInConverter(e.converted); return; }
     // Cloud-only preset (no device slot): load the latest cloud version straight into the edit buffer.
@@ -998,6 +1002,7 @@
     <div class="title">
       <span class="t1">Preset Browser</span>
       <span class="t2">{activeConds.length || simpleText ? `${results.length} of ${library.entries.length}` : `${library.entries.length} presets`}{library.paramsReady ? '' : ' · params not fully loaded'}</span>
+      {#if library.scanError}<span class="t2" role="alert">Scan failed: {library.scanError}</span>{/if}
     </div>
     <div class="spacer"></div>
     {#if editor.isMobile}
@@ -1224,11 +1229,15 @@
           <div class="d-stats">
             <div class="st"><span class="sk">SOURCE</span><span class="sv2">{selected.source === 'file' ? 'Imported file' : selected.summary.model}</span></div>
             <div class="st"><span class="sk">SCENES</span><span class="sv2">{selected.summary.scenes.length}</span></div>
-            <div class="st"><span class="sk">BLOCKS</span><span class="sv2">{selected.summary.blocks.length}</span></div>
+            <div class="st"><span class="sk">BLOCKS</span><span class="sv2">{selected.summary.nameOnly ? '—' : selected.summary.blocks.length}</span></div>
             <div class="st"><span class="sk" title="Estimated DSP load — not the device reading">~CPU</span><span class="sv2" style:color={cpuColor(cpu)}>{cpu}%</span></div>
           </div>
-          <button class="load" onclick={() => loadPreset(selected!)}>↓ {selSync === 'cloudOnly' ? 'Load from cloud' : 'Load preset'}</button>
-          {#if selected.source === 'device' && !selected.id.startsWith('cloud:') && selected.summary.number >= 0}
+          {#if selected.source !== 'device' || selected.id.startsWith('cloud:') || editor.canSelectPreset}
+            <button class="load" onclick={() => loadPreset(selected!)}>↓ {selSync === 'cloudOnly' ? 'Load from cloud' : 'Load preset'}</button>
+          {:else}
+            <p class="vh-empty">Names only — loading presets is not supported.</p>
+          {/if}
+          {#if selected.source === 'device' && !selected.id.startsWith('cloud:') && selected.summary.number >= 0 && editor.canAuditionStoredPreset}
             <button class="load audition" onclick={() => auditionEntry(selected!)} title="Load into the edit buffer without switching slots or saving anything — try it out Axe-Change style">▶ Audition</button>
           {/if}
           <button class="load convert" onclick={() => startCrossConvert(selected!)} title="Port this preset to another Fractal device — best-effort, with a full diff report">⇄ Convert…</button>
@@ -1278,7 +1287,9 @@
         </div>
         <div class="d-blocks">
           <div class="lbl">BLOCK PARAMETERS</div>
-          {#if !library.paramsOf(selected)}
+          {#if selected.summary.nameOnly}
+            <div class="empty-s">Block parameters are not available for stored presets on this device.</div>
+          {:else if !library.paramsOf(selected)}
             <div class="empty-s">Full params not loaded for this preset. <button class="link" onclick={() => library.hydrateParams(selected!.id)}>Load params</button> (or Deep scan).</div>
           {:else}
             {#each library.paramsOf(selected)!.filter((b) => b.slug !== 'input' && b.slug !== 'output' && detailParams(b).length && (focusEid == null || b.effectId === focusEid)) as b, bi}

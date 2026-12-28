@@ -29,6 +29,7 @@ const summarySchema = z.object({
   name: z.string(),
   model: z.string(),
   crcValid: z.boolean(),
+  nameOnly: z.boolean().optional(),
   crc: z.number().optional(),
   scenes: z.array(z.string()),
   blocks: z.array(z.object({ effectId: z.number(), slug: z.string().nullable(), name: z.string(), instance: z.number().nullable() })),
@@ -246,7 +247,7 @@ class LibraryStore {
   };
 
   /** The decoded blocks for an entry, if available (embedded file params or hydrated device params). */
-  paramsOf = (e: LibEntry): DecodedBlock[] | null => e.summary.params ?? this.#paramsCache[e.id] ?? null;
+  paramsOf = (e: LibEntry): DecodedBlock[] | null => e.summary.nameOnly ? null : e.summary.params ?? this.#paramsCache[e.id] ?? null;
 
   /** Does an entry satisfy one param clause? Unavailable params → no match (so a param query narrows to
    *  entries we can actually evaluate). */
@@ -349,22 +350,28 @@ class LibraryStore {
       if (caps?.cabIrs) await refreshCabIrsCache().catch(() => {});
       const nameScan = v2 ? !!caps?.presets?.canScanNames && !caps?.presets?.canDeepScan : dev?.modelByte === '0x15';
       if (nameScan) {
+        this.scanTotal = caps?.presets?.count ?? this.scanTotal;
         // API v2: unified GET /preset/locations; legacy v1 fallback: the AM4's own scan route.
         const locations = v2
           ? (await forgefx.presetLocations()).locations
           : (await forgefx.am4Presets()).presets;
         this.scanTotal = locations.length;
+        const favorites = new Map(this.entries.map((entry) => [entry.id, entry.fav]));
+        for (const [id, entry] of byId) {
+          if (entry.source === 'device') byId.delete(id);
+        }
         for (const p of locations) {
           if (p.isEmpty || !p.name.trim()) continue;
           const id = `dev:${p.location}`;
           byId.set(id, {
             id,
             source: 'device',
-            summary: { number: p.location, name: p.name, model: dev?.model ?? 'AM4', crcValid: true, scenes: [], blocks: [], models: {}, amps: [] },
-            fav: byId.get(id)?.fav ?? false
+            summary: { number: p.location, name: p.name, model: dev?.model ?? 'AM4', crcValid: true, nameOnly: true, scenes: [], blocks: [], models: {}, amps: [] },
+            fav: favorites.get(id) ?? false
           });
         }
         this.entries = [...byId.values()].sort(this.#order);
+        this.scanDone = locations.length;
         this.#cacheDevice();
         this.cacheBuilt = true;
         persist(LS.built, true);
@@ -789,13 +796,15 @@ class LibraryStore {
       const caps = dev?.capabilities;
       const nameScan = (dev?.apiVersion ?? 1) >= 2 ? !!caps?.presets?.canScanNames && !caps?.presets?.canDeepScan : dev?.modelByte === '0x15';
       if (nameScan) {
-        const loc = (await forgefx.presetLocations()).locations.find((p) => p.location === n);
+        const loc = caps?.presets?.canReadStoredName
+          ? await forgefx.preset(n).then((p) => ({ location: p.number, name: p.name, isEmpty: !p.name }))
+          : (await forgefx.presetLocations()).locations.find((p) => p.location === n);
         const byId = new Map(this.entries.map((e) => [e.id, e] as const));
         if (loc && !loc.isEmpty && loc.name.trim() && !isEmptyName(loc.name)) {
           const prev = byId.get(id);
           byId.set(id, {
             id, source: 'device', fav: prev?.fav ?? false,
-            summary: { number: n, name: loc.name, model: dev?.model ?? 'AM4', crcValid: true, scenes: [], blocks: [], models: {}, amps: [] } as PresetSummary
+            summary: { number: n, name: loc.name, model: dev?.model ?? 'AM4', crcValid: true, nameOnly: true, scenes: [], blocks: [], models: {}, amps: [] } as PresetSummary
           });
         } else byId.delete(id);
         this.entries = [...byId.values()].sort(this.#order);

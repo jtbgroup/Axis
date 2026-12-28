@@ -683,6 +683,17 @@ describe('scoped default (paramScope)', () => {
 });
 
 describe('buildCuratedBoardV2', () => {
+  it('places an offered graph on Main only when requested', () => {
+    const cat = buildCatalog({
+      params: [{ id: 1, name: 'Frequency' }], enums: [],
+      visuals: [{ key: 'response', kind: 'response', title: 'Wah response', mode: 'wah', roles: { freqStart: 1 } }]
+    });
+    expect(buildCuratedBoardV2(cat, new Set([1])).boards.Main!.some((c) => 'key' in c && c.key === 'graph:response')).toBe(false);
+    const board = buildCuratedBoardV2(cat, new Set([1]), { placeGraphs: true });
+    expect(find(board.boards.Main!, 'graph:response')).toMatchObject({ view: 'graph', h: 4 });
+    expect(find(board.boards.Main!, 'k1')).toBeTruthy();
+  });
+
   it('splits Main / Advanced and fills first-free', () => {
     const cat = buildCatalog({
       params: [{ id: 1, name: 'Gain' }, { id: 2, name: 'Bass' }],

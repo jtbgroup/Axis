@@ -42,6 +42,8 @@ export interface AxisPbMenuEntry {
 export interface AxisPbMenuCaps {
   /** editor.canRenamePresets — device can rename+store a slot. */
   canRename: boolean;
+  canSelect?: boolean;
+  canAudition?: boolean;
   /** cloud enabled AND signed in — gates the cloud up/down actions. */
   cloudOn: boolean;
 }
@@ -85,12 +87,13 @@ export function buildAxisPbMenuActions(entry: AxisPbMenuEntry, caps: AxisPbMenuC
       { id: 'deleteConverted', label: 'Delete', danger: true, separatorBefore: true }
     ];
   }
-  const actions: AxisPbMenuAction[] = [
-    { id: 'load', label: entry.cloudOnly ? 'Load from cloud' : 'Load preset', hint: '↵' }
-  ];
+  const actions: AxisPbMenuAction[] = [];
+  if (!entry.deviceSlot || entry.cloudOnly || caps.canSelect !== false) {
+    actions.push({ id: 'load', label: entry.cloudOnly ? 'Load from cloud' : 'Load preset', hint: '↵' });
+  }
   if (entry.deviceSlot && !entry.cloudOnly) {
-    actions.push({ id: 'audition', label: 'Audition (edit buffer)' });
-    if (caps.canRename) actions.push({ id: 'rename', label: 'Rename & save…' });
+    if (caps.canAudition !== false) actions.push({ id: 'audition', label: 'Audition (edit buffer)' });
+    if (caps.canRename && caps.canSelect !== false) actions.push({ id: 'rename', label: 'Rename & save…' });
   }
   // Cross-device converter (M4): available for every entry — the flow reads the row's .syx and opens the
   // convert dialog seeded with it. Not gated on caps (the converter is best-effort + offline).

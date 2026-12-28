@@ -379,6 +379,11 @@ export interface BeBlockChrome {  glyph: string;
   /** Active channel letter; absent when the block has no channels. */
   channel: string | null | undefined;
   bypassed: boolean;
+  bypassKnown?: boolean;
+  /** Show the current values without offering device writes. */
+  readOnly?: boolean;
+  /** Grid removal can be available even when parameter writes are not. */
+  canRemove?: boolean;
   /** Scene Ignore + Bypass mode of the active channel (`blockStateView`). */
   blockState: BlockStateView;
   /** The cab slots' current contents (cab blocks): the two compact inline slot buttons. */

@@ -412,12 +412,17 @@ function responsePlot(v: BlockVisual, r: RoleReader, inp: GraphInputs): GraphPlo
     const fs = r.num('freqStart');
     const fe = r.num('freqStop');
     if (fs == null || fe == null) return { ...out, empty: 'No sweep range', caption: '', aria: `${v.title}: no sweep range` };
-    const control01 = frac(r.knob('control'), 10) ?? 0;
-    const resp = wahResponse({ fStart: fs, fStop: fe, q: r.num('q') ?? WAH_Q_DEFAULT, control01 }, freqs);
+    const control01 = frac(r.knob('control'), 10);
+    const resp = wahResponse({ fStart: fs, fStop: fe, q: r.num('q') ?? WAH_Q_DEFAULT, control01: control01 ?? 0 }, freqs);
     out.series.push({ d: pathFrom(xs, resp.min.map(dbY)), tone: 'faint' });
     out.series.push({ d: pathFrom(xs, resp.max.map(dbY)), tone: 'faint' });
-    out.series.push({ d: pathFrom(xs, resp.now.map(dbY)), tone: 'main', area: areaPathFrom(xs, resp.now.map(dbY), VB_H) });
     out.notes.push('Idealised resonant band-pass; the sweep is drawn log-frequency (the taper is not modelled).');
+    if (control01 == null) {
+      out.notes.push('Pedal position unavailable; only the sweep endpoints are shown. Resonance is approximated as Q.');
+      out.badge = 'Approximate · pedal position unavailable';
+      return { ...out, caption: `${fmtHz(fs)}–${fmtHz(fe)} Hz`, aria: `${v.title}: sweep ${fmtHz(fs)} to ${fmtHz(fe)} Hz; pedal position unavailable` };
+    }
+    out.series.push({ d: pathFrom(xs, resp.now.map(dbY)), tone: 'main', area: areaPathFrom(xs, resp.now.map(dbY), VB_H) });
     const f = fs * Math.pow(fe / fs, control01);
     return {
       ...out,

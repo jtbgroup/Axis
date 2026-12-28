@@ -529,8 +529,8 @@
   // ── transport: pinned parameters / favourites / user dividers become board items once ────────────
   /** effectId -> slug#instance from the grid (null while the block is not on it). */
   function blockOf(effectId: number): { slug: string; instance: number } | null {
-    // the Quick Build catalog carries every block's first effect id + instance (effectId = page + instance - 1)
-    const card = quickBuild.cards.find((c) => c.page + c.instance - 1 === effectId);
+    // The catalog carries the exact effect id for each instance.
+    const card = quickBuild.cards.find((c) => c.effectId === effectId);
     if (card) return { slug: card.slug, instance: card.instance };
     const cells = editor.layout?.cells ?? [];
     const cellOf = cells.find((c) => c.effectId === effectId);

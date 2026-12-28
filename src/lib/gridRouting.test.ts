@@ -77,6 +77,14 @@ describe('planConnect', () => {
     expect(cables(p.ops).map((o: any) => `${o.srcRow},${o.srcCol}->${o.destRow}`)).toEqual(['0,0->0']);
   });
 
+  it('does not record existing cables as new edits', () => {
+    const src = block(0, 0, 10, 'Amp');
+    const middle = block(0, 1, 11, 'Cab', [0]);
+    const end = block(1, 2, 12, 'Delay');
+    const p = planConnect([src, middle, end], [], src, 1, 2, SHUNT_BASE);
+    expect(p.ops).toEqual([{ kind: 'cable', srcRow: 0, srcCol: 1, destRow: 1, connect: true }]);
+  });
+
   it('allocates the lowest FREE shunt instance, skipping ids already in use', () => {
     // existing shunts use instances 0 and 2 → new ones must be 1 then 3
     const src = block(0, 0, 10, 'Amp');

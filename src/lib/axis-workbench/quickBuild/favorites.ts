@@ -87,7 +87,7 @@ export function favoriteCard(state: BlockFavoriteState, cards: readonly QuickBui
 /** A favourite click's arm plan: the catalog card + the instance's server effect id (null = not on this device). */
 export function favoriteArmPlan(state: BlockFavoriteState, cards: readonly QuickBuildCardView[]): { card: QuickBuildCardView; blockId: number } | null {
   const card = favoriteCard(state, cards);
-  return card ? { card, blockId: card.page + card.instance - 1 } : null;
+  return card ? { card, blockId: card.effectId } : null;
 }
 
 export interface FavoriteWidgetRef {

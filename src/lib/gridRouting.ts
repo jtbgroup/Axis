@@ -99,10 +99,14 @@ export function planConnect(
   // chain the cables: straight along src.row, then bend into destRow on the last hop
   const cables: CableSeg[] = [];
   for (let c = src.col; c < destCol - 1; c++) {
-    ops.push({ kind: 'cable', srcRow: src.row, srcCol: c, destRow: src.row, connect: true });
+    if (!at(src.row, c + 1)?.fromRows.includes(src.row)) {
+      ops.push({ kind: 'cable', srcRow: src.row, srcCol: c, destRow: src.row, connect: true });
+    }
     cables.push({ srcRow: src.row, srcCol: c, destRow: src.row });
   }
-  ops.push({ kind: 'cable', srcRow: src.row, srcCol: destCol - 1, destRow, connect: true });
+  if (!at(destRow, destCol)?.fromRows.includes(src.row)) {
+    ops.push({ kind: 'cable', srcRow: src.row, srcCol: destCol - 1, destRow, connect: true });
+  }
   cables.push({ srcRow: src.row, srcCol: destCol - 1, destRow });
 
   return { ok: true, ops, label: `Connected ${src.display} → r${destRow + 1}c${destCol + 1}`, newShunts, cables };

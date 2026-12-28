@@ -364,6 +364,7 @@
   }
 
   function auditionEntry(entry: AxisPresetBrowserEntrySummary) {
+    if (!editor.canAuditionStoredPreset) { editor.showToast('Preset audition is not supported on this device', '#d6543f'); return; }
     axisPresetBrowserWorkbenchController.selectEntry(entry.id);
     void axisPresetBrowserWorkbenchRuntime.auditionEntry(entry.id);
   }
@@ -383,7 +384,7 @@
   let renamingId = $state<string | null>(null);
   let renameValue = $state('');
   function canRename(entry: AxisPresetBrowserEntrySummary): boolean {
-    return editor.canRenamePresets && entry.sourceId === 'device' && !entry.cloudOnly && (entry.number ?? -1) >= 0;
+    return editor.canRenamePresets && editor.canSelectPreset && entry.sourceId === 'device' && !entry.cloudOnly && (entry.number ?? -1) >= 0;
   }
   function beginRename(entry: AxisPresetBrowserEntrySummary) {
     if (!canRename(entry)) return;
@@ -422,7 +423,7 @@
         syncState: entry.syncState,
         converted: entry.converted
       },
-      { canRename: editor.canRenamePresets, cloudOn }
+      { canRename: editor.canRenamePresets, canSelect: editor.canSelectPreset, canAudition: editor.canAuditionStoredPreset, cloudOn }
     );
     menuItems = toWorkbenchMenuItems(actions, dispatchMenuAction);
     menuPos = pos;
@@ -887,10 +888,14 @@
             Delete
           </button>
         {:else}
-          <button type="button" class="load-action" onclick={() => axisPresetBrowserWorkbenchRuntime.loadEntry(data.selectedEntry!.id)}>
-            {runtimeSnapshot.loadingEntryId === data.selectedEntry.id ? 'Loading...' : 'Load preset'}
-          </button>
-          {#if data.selectedEntry.sourceId === 'device' && data.selectedEntry.number != null}
+          {#if data.selectedEntry.sourceId !== 'device' || data.selectedEntry.cloudOnly || editor.canSelectPreset}
+            <button type="button" class="load-action" onclick={() => axisPresetBrowserWorkbenchRuntime.loadEntry(data.selectedEntry!.id)}>
+              {runtimeSnapshot.loadingEntryId === data.selectedEntry.id ? 'Loading...' : 'Load preset'}
+            </button>
+          {:else}
+            <span>Names only — loading presets is not supported.</span>
+          {/if}
+          {#if data.selectedEntry.sourceId === 'device' && data.selectedEntry.number != null && editor.canAuditionStoredPreset}
             <button type="button" class="load-action audition" onclick={() => auditionEntry(data.selectedEntry!)}>
               {runtimeSnapshot.auditioningEntryId === data.selectedEntry.id ? 'Auditioning...' : 'Audition'}
             </button>

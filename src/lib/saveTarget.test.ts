@@ -447,7 +447,7 @@ describe('wiring (source pins)', () => {
 
   it('editor: selectPreset reports whether the device acknowledged the switch', () => {
     const sel = editorSrc.slice(editorSrc.indexOf('selectPreset = async'), editorSrc.indexOf('stepPreset = '));
-    expect(sel).toMatch(/r\?\.ok === false\) return false/);
+    expect(sel).toMatch(/r\?\.ok === false\)\s*\{[^}]*return false/);
     expect(sel).toContain('Promise<boolean>');
   });
 

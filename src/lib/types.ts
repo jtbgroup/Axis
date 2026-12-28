@@ -18,6 +18,7 @@ export interface ParamDef {
 
 /** A named parameter value read back from the device (GET /block/{name}/params). */
 export interface NamedParam {
+  modifierAssignable?: boolean;
   /** Device-true paramId — disambiguates duplicate display labels (e.g. amp's two "Depth"s). */
   id?: number;
   name: string;
@@ -324,6 +325,9 @@ export interface BlockParams {
   named: NamedParam[];
   enums: EnumParam[];
   type: { value: number; name: string } | null;
+  activeChannel?: string;
+  bypassed?: boolean;
+  unavailableParams?: { id: number; name: string }[];
   /** Device-authentic editor pages (seeds the Block Editor's "Default" layout). */
   layout?: DeviceLayout;
   /** Scene Ignore + Bypass Mode of the block's active channel, tagged by the server (cap `blockState`).
@@ -753,6 +757,8 @@ export interface PresetSummary {
   name: string;
   model: string;
   crcValid: boolean;
+  /** Local library entry contains only a stored name, not a decoded preset. */
+  nameOnly?: boolean;
   /** Content fingerprint (stored CRC16) — changes when the preset changes; used to detect a stale cache entry. */
   crc?: number;
   scenes: string[];
@@ -880,8 +886,12 @@ export interface PresetCaps {
   count: number;
   addressing: 'numeric' | 'bankLetter';
   canRename: boolean;
+  /** Device can recall a stored preset. Absent on older servers. */
+  canSelect?: boolean;
   /** Device supports a fast stored-location name scan (GET /preset/locations). */
   canScanNames: boolean;
+  /** Device can read one stored name without rescanning the entire library. */
+  canReadStoredName?: boolean;
   /** Device supports full preset dumps → deep param index (GET /presets/:n/summary?full=1). */
   canDeepScan: boolean;
   /** Device answers the live current-preset query (safe to poll). */
@@ -902,6 +912,8 @@ export interface DeviceCaps {
   supportsSave: boolean;
   // ── API v2 additions (capabilities-driven unified API) ──
   presets?: PresetCaps;
+  /** Device supports placing and clearing grid cells. */
+  gridEdit?: boolean;
   /** Grid routing (cables/shunts) exists on this device (gen-3 grid; false on the AM4's flat slots). */
   gridRouting?: boolean;
   /** Device supports mirroring the UI selection onto its screen (grid cursor-select). */
@@ -910,12 +922,14 @@ export interface DeviceCaps {
   shuntBase?: number;
   /** Blocks can expose params without a gen-3 definition pack. */
   paramsWithoutPack?: boolean;
+  /** Block parameters can be read but not changed on this device. */
+  blockParamsReadOnly?: boolean;
   tempo?: boolean;
   tuner?: boolean;
   meters?: { blockMeters: boolean; liveMonitors: boolean; outputLevels: boolean; cpu: boolean };
   sceneNamesWritable?: boolean;
   fc?: { model: boolean; liveState: boolean };
-  modifiers?: { model: boolean; bind: boolean };
+  modifiers?: { model: boolean; bind: boolean; read?: boolean };
   cabIrs?: boolean;
   firmwareValidate?: boolean;
   backupDump?: boolean;
@@ -1120,6 +1134,7 @@ export interface BlockSummary {
   slug: string;
   name: string;
   page: number;
+  instance?: number;
   paramCount: number;
   typeCount: number;
   /** ADDITIVE (Quick Build): the editor block label (falls back to `name` on older servers). */

@@ -38,7 +38,7 @@ export function cancelQuickBuildArm(state: QuickBuildArmState): QuickBuildArmSta
 /** The op a valid spot commits; null when idle, spent, or the spot is invalid. */
 export function quickBuildPlaceOp(state: QuickBuildArmState, spot: QuickBuildSpot): QuickBuildPlaceOp | null {
   if (!state.card || state.committed || !spot.valid) return null;
-  return { kind: 'place', row: spot.row, col: spot.col, blockId: state.card.page + state.card.instance - 1, display: state.card.name };
+  return { kind: 'place', row: spot.row, col: spot.col, blockId: state.card.effectId, display: state.card.name };
 }
 
 /** Commit once: the returned state is spent (an idle arm stays idle). */

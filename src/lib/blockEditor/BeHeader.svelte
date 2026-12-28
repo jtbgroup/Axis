@@ -97,7 +97,7 @@
       : null
   );
   const labels = $derived(stateLabels(width, !!block?.bypassed));
-  const canBypass = $derived(!!block?.pack);
+  const canBypass = $derived(!!block?.pack && !block?.readOnly);
   // where chip · state · ⋯ (· ✕) would not share row one, the Bypass mode control moves into ⋯ (BeSurface
   // reads the same measured `width` for the ⋯ rows)
   const bmInMenu = $derived(bypassModeInMenu(width, { hasEnd: !!end, touch, cabSlots: !!block?.isCab }));
@@ -163,11 +163,11 @@
       <button
         class="be-chip-type"
         type="button"
-        title={chip.title}
-        aria-label={block.isCab ? 'Cabinet block' : 'Change block type'}
+        title={block.readOnly ? 'Block type — read only' : chip.title}
+        aria-label={block.readOnly ? `Block type: ${chip.name} (read only)` : block.isCab ? 'Cabinet block' : 'Change block type'}
         aria-disabled={block.isCab ? true : undefined}
         tabindex={block.isCab ? -1 : undefined}
-        disabled={!chip.action || block.isCab}
+        disabled={!chip.action || block.isCab || block.readOnly}
         data-be-type
         onclick={() => {
           if (block.isCab) return; // identity only: the slot buttons inside the chip open the cab picker
@@ -198,6 +198,7 @@
               data-be-cab-slot={slot}
               title={`Choose the cabinet in slot ${slot + 1} — ${cabSlotName(cab)}`}
               aria-label={`Cabinet slot ${slot + 1}: ${cabSlotName(cab)}`}
+              disabled={block.readOnly}
               onclick={() => pickCab(slot as 0 | 1)}
             >
               <span class="be-slot-tag mono" data-be-cab-slot-tag>{slot + 1}</span>
@@ -229,6 +230,7 @@
             aria-label="Channel {chip.channel} — change channel"
             title="Channel — click to switch"
             data-be-channel-toggle
+            disabled={block.readOnly}
             onclick={() => (chanOpen ? foldChannels() : openChannels())}
           >
             <span class="be-ch-lbl">CH</span>
@@ -265,6 +267,7 @@
           class="be-var-sel"
           aria-label={`${variant.label} — variant`}
           data-be-variant={variant.name}
+          disabled={block?.readOnly}
           value={String(variant.value)}
           onchange={(e) => onVariant(Number(e.currentTarget.value))}
         >
@@ -284,13 +287,13 @@
         class="be-seg eng"
         class:byp={block.bypassed}
         type="button"
-        aria-pressed={!block.bypassed}
+        aria-pressed={block.bypassKnown === false ? undefined : !block.bypassed}
         title="Engage / bypass this block"
         disabled={!canBypass}
         data-be-engaged={block.bypassed ? 'false' : 'true'}
         onclick={() => block.onBypass()}
       >
-        <span class="be-led" aria-hidden="true"></span><span>{labels.engaged}</span>
+        <span class="be-led" aria-hidden="true"></span><span>{block.bypassKnown === false ? 'Unknown' : labels.engaged}</span>
       </button>
       {#if !bmInMenu}
         <span class="be-seg-sep" aria-hidden="true"></span>

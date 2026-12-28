@@ -1076,6 +1076,10 @@ import { gridTileBackground, gridTileInk, gridTileInkDim } from './gridTiles';
     width: 100%;
     position: relative;
     z-index: 1;
+    pointer-events: none;
+  }
+  .grid > .cell {
+    pointer-events: auto;
   }
 
   /* mobile column-density pager */

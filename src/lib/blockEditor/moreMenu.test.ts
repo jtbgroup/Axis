@@ -250,6 +250,12 @@ describe('buildMoreMenu', () => {
     expect(byId(none, 'remove')).toMatchObject({ danger: true, confirm: { confirmLabel: 'Remove' } });
   });
 
+  it('disables device changes for a read-only block', () => {
+    const items = buildMoreMenu(state({ block: { isCab: false, canRetype: false, canRemove: false } }), actions());
+    expect(byId(items, 'change-type').disabled).toBe(true);
+    expect(byId(items, 'remove').disabled).toBe(true);
+  });
+
   it('virtual screens (no block): no type or remove rows', () => {
     const items = buildMoreMenu(state({ block: null, typeName: 'Setup' }), actions());
     expect(ids(items)).not.toContain('change-type');

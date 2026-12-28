@@ -317,11 +317,8 @@ function openWidget() {
   }
 
   function presetStep(delta: number) {
-    if (pnumRaw < 0) {
-      editor.presetOpen = true;
-      return;
-    }
-    void editor.selectPreset(Math.max(0, pnumRaw + delta));
+    if (!editor.canSelectPreset) return;
+    void editor.stepPreset(delta);
   }
 
   // hold-to-repeat (spec §1.3: 380ms arm, 100ms repeat) for preset ‹/› and blocksize −/+
@@ -432,6 +429,7 @@ function openWidget() {
         class="preset-arrow"
         type="button"
         title="Previous preset (hold to scan)"
+        disabled={!editor.canSelectPreset}
         onclick={() => presetStep(-1)}
         onpointerdown={(event) => presetPrevHold.start(event)}
         onpointerup={presetPrevHold.stop}
@@ -474,6 +472,7 @@ function openWidget() {
         class="preset-arrow"
         type="button"
         title="Next preset (hold to scan)"
+        disabled={!editor.canSelectPreset}
         onclick={() => presetStep(1)}
         onpointerdown={(event) => presetNextHold.start(event)}
         onpointerup={presetNextHold.stop}

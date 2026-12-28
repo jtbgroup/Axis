@@ -26,7 +26,8 @@
       <span class="ic">≣</span>
       <div class="msg">
         <b>Build the library cache?</b>
-        <span class="sub">Indexes every preset — names, blocks, models &amp; all params — so the browser, search and quick picker work instantly. One pass, stored locally.</span>
+        <span class="sub">{editor.scanNamesOnly ? 'Reads stored preset names without loading them. Blocks and parameters are not included.' : 'Indexes every preset — names, blocks, models & all params — so the browser, search and quick picker work instantly. One pass, stored locally.'}</span>
+        {#if library.scanError}<span class="sub" role="alert">Scan failed: {library.scanError}</span>{/if}
       </div>
       <button class="go" onclick={() => library.buildCache()}>Build cache</button>
       <button class="later" onclick={() => (dismissed = true)}>Later</button>

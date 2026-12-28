@@ -85,8 +85,7 @@
       pick(n, name || nameOf(n));
       return;
     }
-    await editor.selectPreset(n);
-    pushRecent(n, name || editor.preset?.name || '');
+    if (await editor.selectPreset(n)) pushRecent(n, name || editor.preset?.name || '');
   }
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Enter') {
@@ -146,6 +145,9 @@
         <div class="section mono">
           {query.trim() ? `${mainList.length} MATCH${mainList.length === 1 ? '' : 'ES'}` : filter === 'fav' ? 'FAVORITES' : filter === 'recent' ? 'RECENT' : 'ALL PRESETS'}
         </div>
+        {#if !pickMode && !editor.canSelectPreset}
+          <div class="empty">Preset names are read-only; loading is not supported.</div>
+        {/if}
         {#each mainList.slice(0, 300) as r (r.n)}{@render presetRow(r)}{/each}
         {#if mainList.length > 300}
           <div class="empty">+{mainList.length - 300} more — type a number or name to filter</div>

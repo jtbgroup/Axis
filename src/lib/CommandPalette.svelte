@@ -293,7 +293,6 @@
       } else {
         editor.place(t.row, t.col, r.page, r.name);
         pushBlockRecent(r.sub);
-        editor.showToast(`Placed ${r.name}`, '#35c9d6');
       }
     }
     editor.placeTarget = null;

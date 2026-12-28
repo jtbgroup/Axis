@@ -23,8 +23,8 @@ import { cabSlotsOf, cabSummaryOf } from './cabState';
 
   const sel = $derived(editor.selected);
   const cat = $derived(sel ? catFor(sel.pack, baseName(sel.display)) : null);
-  const isEQ = $derived(sel?.pack === 'Peq' || sel?.pack === 'Geq');
-  const isCab = $derived(sel?.pack === 'Cab');
+  const isEQ = $derived(!editor.blockParamsReadOnly && (sel?.pack === 'Peq' || sel?.pack === 'Geq'));
+  const isCab = $derived(!editor.blockParamsReadOnly && sel?.pack === 'Cab');
 
   // what's actually loaded in each cab slot, shown on the type button so you don't have to
   // open the picker to see it. Re-read on select + whenever the picker closes (a pick may have changed it).
@@ -98,7 +98,12 @@ import { cabSlotsOf, cabSummaryOf } from './cabState';
   );
   const chrome = $derived.by((): BeBlockChrome | null => {
     if (!sel || !cat) return null;
-    const bs = blockStateUi;
+    const bs = editor.blockParamsReadOnly
+      ? {
+          scene: { ...blockStateUi.scene, enabled: false },
+          bypassMode: { ...blockStateUi.bypassMode, enabled: false, title: `${blockStateUi.bypassMode.title} — read only`, reason: 'Read only' }
+        }
+      : blockStateUi;
     return {
       glyph: cat.glyph,
       glyphBg: `linear-gradient(180deg,${shade(cat.accent, 0.14)},${shade(cat.accent, -0.5)})`,
@@ -109,8 +114,11 @@ import { cabSlotsOf, cabSummaryOf } from './cabState';
       isCab,
       cabSummary,
       ...(isCab ? { cabSlots } : {}),
-      channel: sel.channel,
-      bypassed: !!sel.bypassed,
+      channel: editor.blockParamsReadOnly ? editor.blockReadChannel : sel.channel,
+      bypassed: editor.blockParamsReadOnly ? !!editor.blockReadBypassed : !!sel.bypassed,
+      bypassKnown: !editor.blockParamsReadOnly || editor.blockReadBypassed != null,
+      readOnly: !!editor.blockParamsReadOnly,
+      canRemove: !editor.blockParamsReadOnly || editor.canEditGrid === true,
       blockState: bs,
       onType: () => (isCab ? editor.openCabPicker() : editor.openRetype()),
       ...(isCab ? { onCab: (slot: 0 | 1) => editor.openCabPicker(slot) } : {}),
@@ -188,6 +196,14 @@ import { cabSlotsOf, cabSummaryOf } from './cabState';
       <!-- header (type chip · pages · search · Engaged | Bypass mode ▾ | Scene Ignore · ⋯), then the block's control
            board (every page at once, always fitted; arrange mode). The no-pack / reading / error states show
            in the board area while the header stays usable. -->
+      {#if editor.blockParamsReadOnly}
+        <div class="read-only-note" role="status">
+          Read only · Axe-Fx II catalog values are not yet verified for XL.
+          {#if editor.unavailableBlockParams?.length}
+            Unsupported: {editor.unavailableBlockParams.map((param) => param.name).join(', ')}.
+          {/if}
+        </div>
+      {/if}
       <BeSurface
         slug={sel.pack ?? sel.display ?? 'block'}
         accent={cat.accent}
@@ -207,6 +223,7 @@ import { cabSlotsOf, cabSummaryOf } from './cabState';
 {/if}
 
 <style>
+  .read-only-note { padding: 4px 12px; color: var(--textdim); font-size: 0.8rem; }
   .ed {
     flex: none;
     display: flex;

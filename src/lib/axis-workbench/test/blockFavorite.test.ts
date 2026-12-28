@@ -69,6 +69,8 @@ describe('block favourites (M8c)', () => {
   it('arms the server eid from the catalog, and nothing for an unknown card', () => {
     const known = favoriteArmPlan({ slug: 'amp', instance: 2, label: 'Amp 2' }, CARDS);
     expect(known).toMatchObject({ blockId: 59, card: { name: 'Amp 2' } });
+    const xlCards = quickBuildCards([block('pitch', 'Pitch 1', 130), block('pitch', 'Pitch 2', 153)], []);
+    expect(favoriteArmPlan({ slug: 'pitch', instance: 2, label: 'Pitch 2' }, xlCards)).toMatchObject({ blockId: 153 });
     expect(favoriteArmPlan({ slug: 'amp', instance: 9, label: 'Amp 9' }, CARDS)).toBeNull();
     expect(favoriteArmPlan({ slug: '', instance: 1, label: '' }, CARDS)).toBeNull();
   });

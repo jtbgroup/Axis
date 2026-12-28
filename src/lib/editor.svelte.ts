@@ -123,8 +123,13 @@ class EditorStore {
   get hasCursorSelect(): boolean { return this.isV2 ? !!this.caps?.gridCursorSelect : !this.isAm4; }
   /** Blocks can expose params without a gen-3 definition pack (don't gate the editor on `pack`). */
   get paramsWithoutPack(): boolean { return this.isV2 ? !!this.caps?.paramsWithoutPack : this.isAm4; }
+  get blockParamsReadOnly(): boolean { return this.isV2 && this.caps?.blockParamsReadOnly === true; }
+  get canEditGrid(): boolean { return this.isV2 && this.caps?.gridEdit === true; }
+  get canReadModifier(): boolean { return this.isV2 && this.caps?.modifiers?.read === true; }
   /** Presets can be renamed (working buffer + stored slots). */
   get canRenamePresets(): boolean { return this.isV2 ? !!this.caps?.presets?.canRename : !this.isAm4; }
+  get canSelectPreset(): boolean { return this.caps?.presets?.canSelect !== false; }
+  get canAuditionStoredPreset(): boolean { return !this.isV2 || this.caps?.backupDump !== false; }
   /** caps.blockState: the block params carry Scene Ignore + Bypass Mode (true / false); undefined when the
    *  server does not say (a pre-v2 or older ForgeFX) — the header then names a newer server as the fix. */
   get blockStateCap(): boolean | undefined { return this.isV2 ? this.caps?.blockState : undefined; }
@@ -188,6 +193,9 @@ class EditorStore {
   editorH = $state(380);
   params = $state<NamedParam[]>([]);
   enums = $state<EnumParam[]>([]);
+  blockReadChannel = $state<string | null>(null);
+  blockReadBypassed = $state<boolean | null>(null);
+  unavailableBlockParams = $state<{ id: number; name: string }[]>([]);
   blockType = $state<{ value: number; name: string } | null>(null);
   #looperEid = $state<number | null>(null);
   #looperReading = $state<{ eid: number; data: { wave: number[]; position: number | null; level: number | null } } | null>(null);
@@ -556,6 +564,7 @@ class EditorStore {
   };
   /** Adjust the active swipe control by a normalized delta (vertical drag / wheel on the tile). */
   adjustSwipe = (cell: Cell, deltaNorm: number) => {
+    if (this.blockParamsReadOnly) { this.showToast('Block parameters are read-only', '#f5a623'); return; }
     const ctrls = this.controlsFor(cell);
     if (!ctrls.length) return;
     const active = Math.min(this.activeCtl[cell.effectId] ?? 0, ctrls.length - 1);
@@ -701,6 +710,7 @@ class EditorStore {
    *  normal path when it IS open; otherwise writes by effectId + optimistically updates the
    *  hydrated copy so the tile tracks the gesture. */
   setPinnedParam = (effectId: number, p: NamedParam, v: number) => {
+    if (this.blockParamsReadOnly) { this.showToast('Block parameters are read-only', '#f5a623'); return; }
     if (this.selected?.effectId === effectId) { this.setParam(p, v); return; }
     if (p.id == null) return;
     const pid = p.id;
@@ -741,6 +751,7 @@ class EditorStore {
   };
   /** Discrete write for a pinned control whose block may not be open. */
   setPinnedEnum = (effectId: number, e: EnumParam, value: number) => {
+    if (this.blockParamsReadOnly) { this.showToast('Block parameters are read-only', '#f5a623'); return; }
     if (this.selected?.effectId === effectId) { this.setEnum(e, value); return; }
     const from = e.value;
     e.value = value; // optimistic
@@ -1767,6 +1778,9 @@ class EditorStore {
     if (c.kind === 'shunt') return; // shunts have no editor
     this.#preservePinned(c.effectId); // the block being left keeps its pinned values
     this.selKey = `${c.row},${c.col}`;
+    this.blockReadChannel = null;
+    this.blockReadBypassed = null;
+    this.unavailableBlockParams = [];
     this.editorOpen = true;
     this.editingTabs = false;
     this.activePage = this.#defaultPage();
@@ -1833,6 +1847,9 @@ class EditorStore {
       const r = await readBlockParams(c.effectId, !this.isV2 && this.isAm4, true, this.requestsLayoutGeometry);
       if (!stillSelected()) return;
       this.params = r.named.filter((p) => !['type', 'bypass'].includes(p.name.toLowerCase()));
+      this.blockReadChannel = r.activeChannel ?? null;
+      this.blockReadBypassed = r.bypassed ?? null;
+      this.unavailableBlockParams = r.unavailableParams ?? [];
       // the tagged Bypass Mode's labels read like the header's ("Mute FX Out") on the board's select too
       this.enums = withBypassModeLabels(r.enums ?? [], r.blockState);
       this.#paramsEid = c.effectId; // these arrays are THIS block's now (pinnedView's live branch)
@@ -1865,6 +1882,9 @@ class EditorStore {
     } catch (e) {
       if (!stillSelected()) return;
       this.sheetState = 'error';
+      this.blockReadChannel = null;
+      this.blockReadBypassed = null;
+      this.unavailableBlockParams = [];
       // the arrays still in `params` belong to the block we just left, not this one: no live reads
       if (this.#paramsEid !== c.effectId) this.#paramsEid = null;
       this.#blockStateTag = null;
@@ -1876,6 +1896,7 @@ class EditorStore {
 
   // ── param writes (optimistic + debounced continuous) ──
   setParam = (p: NamedParam, v: number) => {
+    if (this.blockParamsReadOnly) { this.showToast('Block parameters are read-only', '#f5a623'); return; }
     const from = p.norm ?? 0; // pre-optimistic value — the undo target (first call of a drag wins)
     p.norm = v;
     const c = this.selected;
@@ -1920,6 +1941,7 @@ class EditorStore {
   };
   // enum/discrete write: send the ordinal (continuous=false → device-confirmed)
   setEnum = (e: EnumParam, value: number) => {
+    if (this.blockParamsReadOnly) { this.showToast('Block parameters are read-only', '#f5a623'); return; }
     const from = e.value;
     e.value = value; // optimistic
     const c = this.selected;
@@ -1960,6 +1982,7 @@ class EditorStore {
     if (e) this.setEnum(e, value);
   };
   toggleBypass = async (cell?: Cell) => {
+    if (this.blockParamsReadOnly) { this.showToast('Block parameters are read-only', '#f5a623'); return; }
     const c = cell ?? this.selected;
     if (!c?.pack) return;
     const next = !(c.bypassed ?? false);
@@ -1973,6 +1996,7 @@ class EditorStore {
     }
   };
   setChannel = async (ch: string) => {
+    if (this.blockParamsReadOnly) { this.showToast('Block parameters are read-only', '#f5a623'); return; }
     const c = this.selected;
     if (!c?.pack || c.channel === ch) return;
     const prev = c.channel;
@@ -2021,6 +2045,7 @@ class EditorStore {
   };
   /** Apply a set of discrete cab writes (mode / bank / IR index / dyna type) then refresh params. */
   applyCab = async (writes: { paramId: number; value: number }[]) => {
+    if (this.blockParamsReadOnly) { this.showToast('Block parameters are read-only', '#f5a623'); return; }
     const c = this.selected;
     if (!c?.pack) return;
     for (const w of writes) await forgefx.setParam(c.effectId, w.paramId, w.value, false).catch(() => {});
@@ -2096,6 +2121,7 @@ class EditorStore {
   };
 
   applyBlockLibrary = async (entry: BlockLibraryEntry, target: BlockLibraryTarget): Promise<void> => {
+    if (this.blockParamsReadOnly) throw new Error('Block parameters are read-only.');
     if (this.blockLibraryBusy) throw new Error('Another library operation is running.');
     if (!compatibleLibraryEntry(entry, target)) throw new Error('This entry needs the same block family and device firmware.');
     this.blockLibraryBusy = true;
@@ -2185,8 +2211,10 @@ class EditorStore {
       await forgefx.placeCell(this.#W(row), this.#W(col), blockId);
       history.record({ kind: 'place', row, col, blockId, display });
       this.load(); // background reconcile (real name/effectId)
-    } catch {
-      this.load();
+      this.showToast(`Placed ${display}`, '#35c9d6');
+    } catch (error) {
+      this.showToast(`Grid edit failed: ${error instanceof Error ? error.message : 'unknown error'}. Reloading.`, '#d6543f');
+      await this.load();
     }
   };
   removeAt = async (row: number, col: number) => {
@@ -2203,8 +2231,10 @@ class EditorStore {
       await forgefx.clearCell(this.#W(row), this.#W(col));
       if (gone) history.record({ kind: 'remove', row, col, blockId: gone.effectId, display: gone.display, inRows, outRows });
       this.load(); // background reconcile
-    } catch {
-      this.load();
+      this.showToast('Block removed', '#d6543f');
+    } catch (error) {
+      this.showToast(`Grid edit failed: ${error instanceof Error ? error.message : 'unknown error'}. Reloading.`, '#d6543f');
+      await this.load();
     }
   };
   removeSelected = async () => {
@@ -2212,7 +2242,6 @@ class EditorStore {
     if (!c) return;
     this.closeEditor();
     await this.removeAt(c.row, c.col);
-    this.showToast('Block removed', '#d6543f');
   };
 
   // Move a block to any empty cell. Same-column → re-cable (preserve wires). Cross-column →
@@ -2271,8 +2300,9 @@ class EditorStore {
       history.recordComposite(`Moved ${src.display} to r${row + 1}c${col + 1}`, ops);
       this.load(); // background reconcile
       this.showToast('Moved', '#35c9d6');
-    } catch {
-      this.load();
+    } catch (error) {
+      this.showToast(`Move failed; some changes may have applied: ${error instanceof Error ? error.message : 'unknown error'}. Reloading.`, '#d6543f');
+      await this.load();
     }
   };
 
@@ -2336,13 +2366,15 @@ class EditorStore {
       this.showToast(plan.error ?? 'Cannot connect', '#d6543f');
       return;
     }
+    if (!plan.ops.length) return;
     try {
       for (const op of plan.ops) await this.#runOp(op);
       history.recordComposite(plan.label, plan.ops);
       await this.load();
       this.showToast('Connected', '#35c9d6');
-    } catch {
-      this.load();
+    } catch (error) {
+      this.showToast(`Connection failed; some changes may have applied: ${error instanceof Error ? error.message : 'unknown error'}. Reloading.`, '#d6543f');
+      await this.load();
     }
   };
 
@@ -2367,8 +2399,9 @@ class EditorStore {
       history.recordComposite(plan.label, plan.ops);
       await this.load();
       this.showToast(block.src ? 'Moved' : `Placed ${block.display}`, '#35c9d6');
-    } catch {
-      this.load();
+    } catch (error) {
+      this.showToast(`Placement failed; some changes may have applied: ${error instanceof Error ? error.message : 'unknown error'}. Reloading.`, '#d6543f');
+      await this.load();
     }
   };
   disconnect = async (srcRow: number, srcCol: number, destRow: number) => {
@@ -2377,8 +2410,9 @@ class EditorStore {
       history.record({ kind: 'cable', srcRow, srcCol, destRow, connect: false });
       await this.load();
       this.showToast('Connection removed', '#9a9aa3');
-    } catch {
-      /* */
+    } catch (error) {
+      this.showToast(`Disconnect failed: ${error instanceof Error ? error.message : 'unknown error'}. Reloading.`, '#d6543f');
+      await this.load();
     }
   };
 
@@ -2588,26 +2622,41 @@ class EditorStore {
    *  command was sent, not that the unit switched. Callers that go on to WRITE must still confirm (see
    *  `isSlotConfirmed`), and can only do so for real on live-query devices. */
   selectPreset = async (n: number): Promise<boolean> => {
+    if (!this.canSelectPreset) {
+      this.showToast('Preset loading is not supported on this device', '#d6543f');
+      return false;
+    }
     if (!this.isV2 && this.isAm4) return this.loadAm4Preset(n); // legacy v1 fallback: AM4's own codec route
     try {
       const r = await forgefx.selectPreset(n); // API v2: unified for every device (AM4 number = stored location)
-      if (r?.ok === false) return false; // device refused — the buffer still holds the previous preset
+      if (r?.ok === false) {
+        this.showToast('Preset change was refused', '#d6543f');
+        return false;
+      }
       this.lastPreset = n;
       this.bufferSource = null; // slot load replaced the buffer — it no longer holds a local file
       this.#histSwitch(n);
       this.presetOpen = false;
       await this.poll();
       await this.load();
+      if (r.confirmed === false) this.showToast('Preset change sent without acknowledgement', '#f5a623');
       // no live current-preset query → watchPreset can't refresh the open block after the switch
       if (!this.presetLiveQuery && this.selKey) await this.#loadParams();
       return true;
-    } catch {
+    } catch (e) {
+      this.showToast(`Preset change failed: ${(e as Error).message}`, '#d6543f');
       return false;
     }
   };
   stepPreset = (dir: number) => {
-    const cur = this.preset?.number ?? this.lastPreset ?? 0;
-    const n = Math.max(0, cur + dir);
+    const cur = this.preset?.number ?? this.lastPreset;
+    if (cur == null && !this.presetLiveQuery) {
+      this.presetOpen = true;
+      return Promise.resolve(false);
+    }
+    const next = Math.max(0, (cur ?? 0) + dir);
+    const n = this.scanNamesOnly ? Math.min(this.presetCount - 1, next) : next;
+    if (cur != null && n === cur) return Promise.resolve(false);
     return this.selectPreset(n);
   };
   /** @deprecated legacy v1 fallback — AM4: load a stored location (0..103) into the edit buffer,

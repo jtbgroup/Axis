@@ -480,11 +480,13 @@ export interface CuratedBoardOptions {
   /** Build the previous default, with the header's controls — only to recognise an untouched stored Default
    *  board (boardPersistence `previousSeed`). */
   withHeader?: boolean;
+  /** Place offered graphs when a read-only device does not serve a layout. */
+  placeGraphs?: boolean;
 }
 
 /** Curated board for blocks without a device layout: "Main" (EQ, the given musician-facing knobs) and
  *  "Advanced" (everything else the header does not show), each filled first-free in catalog order; no fixed
- *  area. Graph displays are not placed (no layout anchors them): the Arrange library offers them. */
+ *  area. By default graphs are offered in Arrange rather than placed without a layout anchor. */
 export function buildCuratedBoardV2(catalog: readonly BeCtl[], mainParamIds: ReadonlySet<number>, opts: CuratedBoardOptions = {}): BeBoard {
   const header: ReadonlySet<string> = opts.withHeader ? new Set<string>() : headerKeys(catalog, { blockState: opts.blockState });
   const shown = catalog.filter((c) => !header.has(c.key));
@@ -497,7 +499,7 @@ export function buildCuratedBoardV2(catalog: readonly BeCtl[], mainParamIds: Rea
     }
     return out;
   };
-  const main = shown.filter((c) => c.key === 'eq' || c.key === 'bypass' || (c.kind === 'cont' && mainParamIds.has(c.id)));
+  const main = shown.filter((c) => c.key === 'eq' || c.key === 'bypass' || (opts.placeGraphs && c.kind === 'graph') || (c.kind === 'cont' && mainParamIds.has(c.id)));
   const rest = shown.filter((c) => !main.includes(c) && c.kind !== 'graph');
   // nothing musician-facing left: everything on Main, no empty page in front
   if (!main.length) return { v: 2, pageOrder: ['Main'], page: 'Main', boards: { Main: fill(rest, 0) } };

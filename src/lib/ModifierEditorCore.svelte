@@ -47,6 +47,7 @@
   const isDock = $derived(variant === 'dock');
   // "Live" when the editor should fetch/read/write: the flyout when open, the dock whenever targeted.
   const active = $derived(isDock ? hasTarget : open);
+  const readOnly = $derived(editor.blockParamsReadOnly);
 
   // ── enum vocabularies (ordinal lists; channel/damping/etc. labels are conventional) ──
   const CHANNELS = ['All', '1', '2', '3', '4'];
@@ -65,7 +66,7 @@
   let loading = $state(false);
 
   $effect(() => {
-    if (active && model === undefined && fetched === null && !loading) {
+    if (!readOnly && active && model === undefined && fetched === null && !loading) {
       loading = true;
       forgefx
         .modModel()
@@ -116,6 +117,46 @@
     };
   }
   let m = $state<Vals>(defaults());
+  let readonlyFields = $state<{ value: number; label: string }[] | null>(null);
+  let readonlyError = $state('');
+  let readonlyLoading = $state(false);
+  const readonlyIndex: Partial<Record<keyof Vals, number>> = {
+    min: 1, max: 2, start: 3, mid: 4, end: 5, slope: 6, scale: 13, offset: 14
+  };
+  $effect(() => {
+    if (!readOnly || !active) return;
+    const eid = targetEffectId;
+    const param = targetParam;
+    readonlyFields = null;
+    readonlyError = '';
+    if (!editor.canReadModifier || eid == null || param == null) {
+      readonlyError = 'Modifier reading is unavailable for this device or parameter.';
+      return;
+    }
+    let cancelled = false;
+    readonlyLoading = true;
+    forgefx.readModifier(eid, param).then(({ fields }) => {
+      if (cancelled) return;
+      if (!Array.isArray(fields) || (fields.length !== 1 && fields.length !== 15) ||
+          fields.some((f) => !f || !Number.isFinite(f.value) || typeof f.label !== 'string')) {
+        throw new Error('Invalid modifier response');
+      }
+      if (fields[0].value !== 0 && fields.length !== 15) throw new Error('Incomplete modifier response');
+      readonlyFields = fields;
+      if (fields.length === 15) {
+        const pct = (index: number) => {
+          const value = fields[index].value;
+          if (value < 0 || value > 65534) throw new Error('Invalid modifier value');
+          return value / 65534 * 100;
+        };
+        m = { ...defaults(), min: pct(1), max: pct(2), start: pct(3), mid: pct(4), end: pct(5),
+          slope: pct(6), scale: pct(13), offset: pct(14) };
+      }
+    }).catch((e: unknown) => {
+      if (!cancelled) { readonlyFields = null; readonlyError = e instanceof Error ? e.message : String(e); }
+    }).finally(() => { if (!cancelled) readonlyLoading = false; });
+    return () => { cancelled = true; };
+  });
   let sourceOpen = $state(false);
   const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
 
@@ -125,7 +166,7 @@
   const WIRE_MAX = 65534;
   let loadedKey = $state(''); // guards one load per (target, eid)
   $effect(() => {
-    if (!active || !mm) return;
+    if (readOnly || !active || !mm) return;
     const key = `${eid}:${targetEffectId}:${targetParam}`;
     if (loadedKey === key) return;
     loadedKey = key;
@@ -154,6 +195,7 @@
 
   // ── write any modifier field to the device, encoded by its kind (from the model) ──
   function writeField(key: string, ui: number) {
+    if (readOnly) return;
     const f = mm?.fields?.[key];
     if (!f) return; // model not loaded → keep it local-only
     if (f.kind === 'ordinal' || f.kind === 'ref') forgefx.setParam(eid, f.pid, Math.round(ui), false).catch(() => {});
@@ -164,6 +206,7 @@
   // ── knob drag (vertical), mirrors the design's onModKnobDown ──
   let drag: { key: keyof Vals; sy: number; sv: number } | null = null;
   function knobDown(e: PointerEvent, key: keyof Vals) {
+    if (readOnly) return;
     e.stopPropagation();
     drag = { key, sy: e.clientY, sv: m[key] as number };
     (e.target as Element).setPointerCapture?.(e.pointerId);
@@ -254,6 +297,7 @@
   let binding = $state(false);
   let bindMsg = $state('');
   function pickSource(ordinal: number) {
+    if (readOnly) return;
     m = { ...m, source: ordinal };
     sourceOpen = false;
     if (canBind) {
@@ -300,6 +344,48 @@
       <div class="empty-glyph">∿</div>
       <div class="empty-title">No parameter targeted</div>
       <div class="empty-sub">Tap the ∿ badge on any continuous parameter in a Block panel to edit its modifier here.</div>
+    </div>
+  {:else if readOnly}
+    <div class="head">
+      <div class="titlewrap"><div class="title">Modifier{label ? `: ${label}` : ''}</div></div>
+      <span style="flex:1"></span>
+      {#if !isDock}<button type="button" class="close" onclick={onClose} aria-label="Close modifier">✕</button>{/if}
+    </div>
+    <div class="banner">Read only — modifier assignments cannot be changed yet.</div>
+    <div class="body">
+      {#if readonlyLoading}
+        <div class="section" role="status">Reading modifier…</div>
+      {:else if readonlyError}
+        <div class="section" role="alert">Couldn't read this modifier: {readonlyError}</div>
+      {:else if readonlyFields}
+        <div class="section">
+          <div class="srcbox">{readonlyFields[0].label || `Source ${readonlyFields[0].value}`}</div>
+          <div class="caption center">MODULATION SOURCE</div>
+        </div>
+        {#if readonlyFields[0].value === 0}
+          <div class="section">No modifier assigned.</div>
+        {:else}
+          <div class="section">
+            <div class="divider"><span></span><b>RESPONSE</b><span></span></div>
+            <div class="graph">
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Approximate modifier response">
+                <path d={curve.fill} fill="color-mix(in srgb, var(--accent) 10%, transparent)" stroke="none" />
+                <path d={curve.cur} fill="none" style="stroke:var(--accent)" stroke-width="2.2" vector-effect="non-scaling-stroke" />
+              </svg>
+              <div class="axis x">SOURCE →</div><div class="axis y">↑ VALUE</div>
+            </div>
+            <div class="flag">Illustrative curve; exact device response is not verified.</div>
+          </div>
+          <div class="section">
+            <div class="divider"><span></span><b>PARAMETER RANGE</b><span></span></div>
+            <div class="knob-row">{#each rangeKnobs as k (k.key)}{@render modKnob(k)}{/each}</div>
+          </div>
+          <div class="section">
+            <div class="divider"><span></span><b>MAPPING</b><span></span></div>
+            <div class="map-grid">{#each mapKnobs as k (k.key)}{@render modKnob(k)}{/each}</div>
+          </div>
+        {/if}
+      {/if}
     </div>
   {:else}
     <!-- header -->
@@ -448,8 +534,9 @@
 
 {#snippet modKnob(k: KnobSpec)}
   {@const v = m[k.key] as number}
+  {@const index = readonlyIndex[k.key]}
   <div class="knob" class:dim={!k.live}>
-    <div class="kval">{knobFmt(k.key, v)}</div>
+    <div class="kval">{readOnly && index != null ? readonlyFields?.[index]?.label || '—' : knobFmt(k.key, v)}</div>
     <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
     <div class="kbox" onpointerdown={(e) => knobDown(e, k.key)} title={k.live ? '' : 'pending decode — local preview only'}>
       <svg width="54" height="54" viewBox="0 0 64 64">

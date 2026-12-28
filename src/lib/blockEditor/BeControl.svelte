@@ -157,11 +157,11 @@
   const en = $derived(ctl?.kind === 'toggle' || ctl?.kind === 'select' ? host.enm(ctl.id) : undefined);
   const norm = $derived(p?.norm ?? 0);
   const pct = $derived(Math.round(norm * 100));
-  const centre = $derived(p ? formatCentre(p) : '–');
-  const full = $derived(p ? formatFull(p) : '–');
+  const centre = $derived(p ? formatCentre(p, !!host.readOnly) : '–');
+  const full = $derived(p ? formatFull(p, !!host.readOnly) : '–');
   const editing = $derived(host.editingId === item.id);
   const togOn = $derived(!!en && en.value === (en.options[1]?.value ?? 1));
-  const optLabel = $derived(en?.options.find((o) => o.value === en.value)?.label ?? (en ? (togOn ? 'On' : 'Off') : '–'));
+  const optLabel = $derived(en?.options.find((o) => o.value === en.value)?.label ?? (en ? (host.readOnly ? String(en.value) : togOn ? 'On' : 'Off') : '–'));
 
   // sizes
   const dial = $derived(dialSize(pxW, pxH, lf));
@@ -235,8 +235,9 @@
   // they would cover the control (one-row tiles, small pills / fields — the control menu has both there)
   const tact = $derived(hoverActionPx(c));
   const actFits = $derived(hoverActionsFit(view, pos.h, pxW, pxH, tact, tileContentBox(view, { pxW, pxH, c, lf, showLabel, ctlH })));
-  const showPin = $derived(!ed && !!ctl && !host.isPhone && !host.hideHoverActions && actFits && host.canPin && host.pinnable(ctl));
-  const showMod = $derived(!ed && ctl?.kind === 'cont' && !host.isPhone && !host.hideHoverActions && actFits);
+  const showPin = $derived(!ed && !host.readOnly && !!ctl && !host.isPhone && !host.hideHoverActions && actFits && host.canPin && host.pinnable(ctl));
+  const showMod = $derived(!ed && (!host.readOnly || (host.canReadModifier && p?.modifierAssignable === true)) && ctl?.kind === 'cont' && !host.isPhone && !host.hideHoverActions && actFits);
+  const modifierEvent = (e: Event) => e.target instanceof Element && !!e.target.closest('[data-be-mod]');
 
   // arrange: the selected tile is outlined, shows its w×h and its corner handle (the bar holds its tools)
   const selected = $derived(ed && host.selectedId === item.id);
@@ -327,6 +328,8 @@
     dragSpec.start?.();
   }}
   data-be-view={view}
+  aria-disabled={host.readOnly && !ed ? 'true' : undefined}
+  title={host.readOnly && !ed ? 'Read only' : undefined}
   data-be-x={pos.x}
   data-be-y={pos.y}
   data-be-w={pos.w}
@@ -341,19 +344,30 @@
   style:--be-accent={accent || undefined}
   style:--lf="{lf}px"
   oncontextmenu={(e) => {
+    if (host.readOnly && !ed) { e.preventDefault(); return; }
     if (ctl && !div && tileEl) host.ctxMenu(e, item, ctl, tileEl);
   }}
   onkeydown={(e) => {
     if (ctl && !div && tileEl) host.ctxKey(e, item, ctl, tileEl);
   }}
   onpointerdowncapture={(e) => {
+    if (host.readOnly && !ed && !modifierEvent(e)) { e.stopPropagation(); return; }
     if (!ed && ctl) host.pinArm(e, ctl);
+  }}
+  onclickcapture={(e) => {
+    if (host.readOnly && !ed && !modifierEvent(e)) { e.preventDefault(); e.stopPropagation(); }
+  }}
+  ondblclickcapture={(e) => {
+    if (host.readOnly && !ed) { e.preventDefault(); e.stopPropagation(); }
+  }}
+  onkeydowncapture={(e) => {
+    if (host.readOnly && !ed && e.key !== 'Tab' && !modifierEvent(e)) { e.preventDefault(); e.stopPropagation(); }
   }}
   use:longPress={{
     // a slow arrange move or value drag past the drag threshold is never also a long-press
     moveTolerance: DRAG_START_PX,
     onLongPress: (d) => {
-      if (ctl && !div) host.ctxLongPress(item, ctl, d);
+      if (ctl && !div && (!host.readOnly || ed)) host.ctxLongPress(item, ctl, d);
     }
   }}
   onpointerdown={(e) => tileEl && host.tileDown(e, item, ctl, page, tileEl)}
@@ -758,7 +772,7 @@
       </button>
     {/if}
     {#if showMod}
-      <button class="be-tact mod" type="button" data-be-mod style:--tact="{tact}px" onpointerdown={stop} onclick={() => host.openMod(ctl)} title="Edit modifier" aria-label="Edit modifier for {label}">∿</button>
+      <button class="be-tact mod" type="button" data-be-mod aria-disabled="false" style:--tact="{tact}px" onpointerdown={stop} onclick={() => host.openMod(ctl)} title={host.readOnly ? 'View modifier' : 'Edit modifier'} aria-label="{host.readOnly ? 'View' : 'Edit'} modifier for {label}">∿</button>
     {/if}
   {/if}
 

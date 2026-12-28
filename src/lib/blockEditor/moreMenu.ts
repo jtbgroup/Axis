@@ -11,6 +11,7 @@ export interface MoreMenuBlock {
   isCab: boolean;
   /** The block has a model palette / cab picker to open. */
   canRetype: boolean;
+  canRemove?: boolean;
   /** The Bypass mode control, when the header moved it in here (a phone-width editor): the current mode,
    *  why it is not available, whether the mode mutes, and its menu rows (headerModel `bypassModeMenu`). */
   bypassMode?: { label: string; reason: string | null; muting: boolean; rows: WorkbenchMenuItem[] } | null;
@@ -286,6 +287,7 @@ export function buildMoreMenu(s: MoreMenuState, a: MoreMenuActions): WorkbenchMe
     out.push({
       id: 'remove',
       label: 'Remove block from grid',
+      disabled: b.canRemove === false,
       danger: true,
       className: cls('remove'),
       confirm: { prompt: 'Remove this block from the grid?', confirmLabel: 'Remove' },

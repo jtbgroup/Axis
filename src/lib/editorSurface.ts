@@ -23,6 +23,7 @@ export interface EditorSurface {
   status: 'loading' | 'ready' | 'offline';
   readonly shuntBase: number;
   readonly canGridRoute: boolean;
+  readonly canEditGrid?: boolean;
 
   // ── selection / editor state ──
   selKey: string | null;
@@ -30,6 +31,11 @@ export interface EditorSurface {
   editorOpen: boolean;
   editorH: number;
   sheetState: 'loading' | 'ready' | 'error' | 'nopack';
+  readonly blockParamsReadOnly?: boolean;
+  readonly canReadModifier?: boolean;
+  readonly blockReadChannel?: string | null;
+  readonly blockReadBypassed?: boolean | null;
+  readonly unavailableBlockParams?: { id: number; name: string }[];
   blockType: { value: number; name: string } | null;
   blockLayout: DeviceLayout | null;
   linkFrom: Cell | null;

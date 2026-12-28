@@ -277,7 +277,7 @@ class QuickBuildStore {
       );
       return false;
     }
-    void editor.place(row, col, card.page + card.instance - 1, card.name).finally(() => void this.refresh());
+    void editor.place(row, col, card.effectId, card.name).finally(() => void this.refresh());
     return true;
   }
 
@@ -287,7 +287,7 @@ class QuickBuildStore {
     this.#clearDrag();
     if (!card) return;
     if (!this.dropTargetAt(row, col).valid) return;
-    void editor.place(row, col, card.page + card.instance - 1, card.name).finally(() => void this.refresh());
+    void editor.place(row, col, card.effectId, card.name).finally(() => void this.refresh());
   }
 
   endDrag(): void {

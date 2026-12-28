@@ -17,7 +17,8 @@ export function createAxisPresetBrowserWorkbenchHost(): AxisPresetBrowserRuntime
       await forgefx.loadBytes(bytes);
     },
     loadDeviceSlot: async (presetNumber) => {
-      await editor.selectPreset(presetNumber); // runtime contract is void; selectPreset now reports whether the switch was acked
+      if (!editor.canSelectPreset) throw new Error('Preset loading is not supported on this device.');
+      if (!await editor.selectPreset(presetNumber)) throw new Error('Preset load failed or is not supported.');
     },
     deviceEntryBytes: async (presetNumber) => {
       if (editor.isV2) {

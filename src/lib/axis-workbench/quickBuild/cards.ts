@@ -15,6 +15,8 @@ export type QuickBuildCardState = 'available' | 'present';
 
 export interface QuickBuildCardView extends QuickBuildCard {
   state: QuickBuildCardState;
+  /** Exact effect id of this instance from GET /blocks. */
+  effectId: number;
   /** The family's base effect id (the first instance). */
   baseEid: number;
   /** The grid cell of that family when `state === 'present'`. */
@@ -74,10 +76,19 @@ export function quickBuildCards(blocks: readonly BlockSummary[], grid: readonly 
   // while Amp 2 is placed), so a multi-instance family can still add its free instances.
   const occupied = new Map<number, { row: number; col: number }>();
   for (const cell of grid) if (!occupied.has(cell.effectId)) occupied.set(cell.effectId, { row: cell.row, col: cell.col });
+  const ids = new Map<string, BlockSummary[]>();
+  for (const block of blocks) {
+    const family = ids.get(block.slug) ?? [];
+    family.push(block);
+    ids.set(block.slug, family);
+  }
+  for (const family of ids.values()) family.sort((a, b) => (a.instance ?? a.page) - (b.instance ?? b.page));
   return cards.map((card) => {
-    const presentCell = occupied.get(card.page + card.instance - 1);
+    const effectId = ids.get(card.slug)![card.instance - 1]!.page;
+    const presentCell = occupied.get(effectId);
     return {
       ...card,
+      effectId,
       baseEid: card.page,
       state: presentCell ? 'present' : 'available',
       ...(presentCell ? { presentCell } : {})

@@ -19,7 +19,8 @@ function decimalsFor(span: number): number {
 }
 
 /** Device-style value for the knob centre, unit included (`7.00`, `−14.7 dB`, `1.000`, `1.2 kHz`). */
-export function formatCentre(p: DispRange): string {
+export function formatCentre(p: DispRange, readOnly = false): string {
+  if (readOnly && p.value != null) return withUnit(String(p.value), p.unit);
   if (p.min == null || p.max == null) return ((p.norm ?? 0) * UNRANGED_SCALE).toFixed(2);
   const unit = paramUnit(p);
   if (unit === 'Hz') return fmtValue(p).replace(/^-/, MINUS);
@@ -31,7 +32,8 @@ export function formatCentre(p: DispRange): string {
 }
 
 /** Full value for the hover bubble (unchanged from the previous editor). */
-export const formatFull = (p: DispRange): string => fmtValue(p);
+export const formatFull = (p: DispRange, readOnly = false): string =>
+  readOnly && p.value != null ? withUnit(String(p.value), p.unit) : fmtValue(p);
 
 /** Keyboard / fine-drag step as a norm delta: 1 % of the range, or 0.1 % with Shift (fine). */
 export function stepFor(_p: DispRange, fine: boolean): number {

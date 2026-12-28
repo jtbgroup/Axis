@@ -57,6 +57,18 @@ describe('Quick Build cards (M8b)', () => {
     expect(cardOf(all, 'Amp 2').state).toBe('present');
   });
 
+  it('uses the exact catalog addresses for non-contiguous instances', () => {
+    const blocks: BlockSummary[] = [
+      { ...block('pitch', 'Pitch 2', 153), instance: 2 },
+      { ...block('pitch', 'Pitch 1', 130), instance: 1 }
+    ];
+    const cards = quickBuildCards(blocks, [{ row: 1, col: 3, effectId: 153 }]);
+    const second = cardOf(cards, 'Pitch 2');
+    expect(second).toMatchObject({ effectId: 153, state: 'present', presentCell: { row: 1, col: 3 } });
+    const arm = armQuickBuildCard(IDLE_QUICK_BUILD_ARM, second);
+    expect(quickBuildPlaceOp(arm, { row: 0, col: 0, valid: true, reason: 'empty' })?.blockId).toBe(153);
+  });
+
 });
 
 describe('Quick Build cell spots (M8b)', () => {

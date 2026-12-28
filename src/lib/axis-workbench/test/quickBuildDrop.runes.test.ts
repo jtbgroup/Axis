@@ -7,7 +7,7 @@ import { IDLE_QUICK_BUILD_ARM, armQuickBuildCard } from '../quickBuild/arm';
 
 const CARD = {
   slug: 'amp', label: 'Amp', name: 'Amp 2', group: 'block', instance: 2, page: 118,
-  state: 'available', baseEid: 118
+  state: 'available', baseEid: 118, effectId: 119
 } as QuickBuildCardView;
 
 const cell = (row: number, col: number, kind: 'block' | 'shunt'): Cell => ({

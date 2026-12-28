@@ -22,6 +22,8 @@ export interface BeGhost {
 export interface BeHost {
   // ── reads ──
   readonly editMode: boolean;
+  /** Device values may be viewed but not changed. */
+  readonly readOnly?: boolean;
   /** Tile flashed after a "Find a control…" jump. */
   readonly flashId: string | null;
   readonly isPhone: boolean;
@@ -56,6 +58,7 @@ export interface BeHost {
   /** A host that has no modifier / pin affordance to offer (a Quick Controls tile: its block may not even be
    *  open): the tile draws neither hover action. */
   readonly hideHoverActions?: boolean;
+  readonly canReadModifier?: boolean;
   readonly eqBands: EQBand[];
   readonly eqGainRange: number;
   /** A style view's own bands / title / gain range (the eq tile's Input EQ / Output EQ / PEQ variants);

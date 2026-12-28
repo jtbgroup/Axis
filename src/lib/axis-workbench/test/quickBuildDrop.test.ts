@@ -74,7 +74,7 @@ describe('Quick Build sidecar markup (M12)', () => {
 
   it('the store drop uses the shunt-aware rule and never closes the sidecar', () => {
     expect(STORE).toContain('quickBuildDropAt(');
-    expect(STORE).toMatch(/pointerDrop\([\s\S]{0,1000}editor\.place\(row, col, card\.page \+ card\.instance - 1, card\.name\)/);
+    expect(STORE).toMatch(/pointerDrop\([\s\S]{0,1000}editor\.place\(row, col, card\.effectId, card\.name\)/);
     const body = STORE.slice(STORE.indexOf('pointerDrop('), STORE.indexOf('endDrag(): void'));
     expect(body).toContain('this.cancelArm()');
     expect(body).not.toContain('this.open = false');

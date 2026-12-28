@@ -250,6 +250,12 @@ async function capOptional<T>(p: Promise<T>): Promise<T | null> {
   }
 }
 
+async function gridWrite(path: string, init: RequestOptions): Promise<{ ok: boolean }> {
+  const result = await req<{ ok: boolean }>(path, init);
+  if (result?.ok !== true) throw new Error('The device did not confirm the grid edit.');
+  return result;
+}
+
 export const forgefx = {
   // ── system ──
   health: () => req<Health>('/healthz'),
@@ -296,7 +302,7 @@ export const forgefx = {
    *  full reload. 501 on devices without it (caller falls back to load()). */
   sceneState: () => req<{ effectId: number; bypassed: boolean | null; channel: string | null }[]>('/preset/scene-state'),
   selectPreset: (number: number) =>
-    req<{ ok: boolean; number: number }>('/preset/select', {
+    req<{ ok: boolean; number: number; confirmed?: boolean }>('/preset/select', {
       method: 'POST',
       body: JSON.stringify({ number })
     }),
@@ -458,6 +464,8 @@ export const forgefx = {
   fcModel: () => req<FcModel | null>(`/fc/model`),
   /** Modifier address model (field → paramId); null if not decoded. */
   modModel: () => req<ModModel | null>(`/mod/model`),
+  readModifier: (eid: number, paramId: number) =>
+    req<{ fields: { value: number; label: string }[] }>(`/preset/blocks/${eid}/params/${paramId}/modifier`, { timeoutMs: 120000 }),
   /** Current FC switch state via the sub-0x01 structured config-selector read. tap/hold each carry a
    *  `present` flag (the device returned a record matching the requested config/side) and the raw 78-byte
    *  response body. config/side are device-confirmed; interior field bytes are not yet decoded. */
@@ -598,18 +606,18 @@ export const forgefx = {
   // ── grid editing (1-indexed row/col) ──
   /** Place a block (by effect id) at a cell, or clear it (blockId 0). */
   placeCell: (row: number, col: number, blockId: number) =>
-    req<{ ok: boolean }>('/preset/grid/cell', {
+    gridWrite('/preset/grid/cell', {
       method: 'PUT',
       body: JSON.stringify({ row, col, blockId })
     }),
   clearCell: (row: number, col: number) =>
-    req<{ ok: boolean }>('/preset/grid/cell', {
+    gridWrite('/preset/grid/cell', {
       method: 'PUT',
       body: JSON.stringify({ row, col, blockId: 0 })
     }),
   /** Cable (srcRow,srcCol)→(destRow,srcCol+1). connect=false removes it. 1-indexed. */
   cable: (srcRow: number, srcCol: number, destRow: number, connect = true) =>
-    req<{ ok: boolean }>('/preset/grid/cable', {
+    gridWrite('/preset/grid/cable', {
       method: 'POST',
       body: JSON.stringify({ srcRow, srcCol, destRow, connect })
     }),
@@ -679,7 +687,7 @@ export const forgefx = {
   // ── unified device tools (API v2, capability-gated server-side → 501 {error:'unsupported'}) ──
   /** Fast stored-location name scan (caps presets.canScanNames) — the library index for devices
    *  without full preset dumps. */
-  presetLocations: () => req<import('./types').PresetLocations>('/preset/locations'),
+  presetLocations: () => req<import('./types').PresetLocations>('/preset/locations', { timeoutMs: 180000 }),
   /** Verbatim .syx dump of one preset (location omitted → active buffer). Caps backupDump. */
   presetBackup: (location?: number) =>
     req<import('./types').PresetBackup>('/preset/backup', { method: 'POST', body: JSON.stringify(location != null ? { location } : {}) }),

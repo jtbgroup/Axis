@@ -156,6 +156,15 @@ describe('response', () => {
     expect(p.series).toHaveLength(3);
     expect(p.caption).toContain('400–2k');
   });
+  it('wah: no current curve when the pedal position is unavailable', () => {
+    const v = vis('response', { freqStart: 1, freqStop: 2, q: 3 }, { mode: 'wah', title: 'Wah response' });
+    const p = graphPlot(v, inputs([knob(1, 400), knob(2, 2000), knob(3, 5.74)]));
+    expect(p.series).toHaveLength(2);
+    expect(p.series.every((s) => s.tone === 'faint')).toBe(true);
+    expect(p.caption).toContain('400–2k');
+    expect(p.badge).toContain('pedal position unavailable');
+    expect(p.aria).not.toContain('now');
+  });
 });
 
 describe('decay, echo, adsr, cab', () => {
